@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Memory Typing Game — COM/IT</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --accent:#06b6d4;
+    --muted:#94a3b8;
+    --good:#10b981;
+    --bad:#ef4444;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#071027 0%, #071a2a 100%);font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+  .container{max-width:900px;margin:28px auto;padding:20px;background:rgba(255,255,255,0.02);border-radius:12px;box-shadow:0 6px 24px rgba(2,6,23,0.6);}
+  header{display:flex;align-items:center;justify-content:space-between;color:#e6eef6}
+  h1{font-size:20px;margin:0}
+  .controls{display:flex;gap:10px;align-items:center}
+  button{background:var(--accent);border:none;color:#042024;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+  button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);padding:6px 10px}
+  .topbar{height:10px;width:100%;background:rgba(255,255,255,0.04);border-radius:6px;overflow:hidden;margin:18px 0;position:relative}
+  .bar{height:100%;width:100%;background:linear-gradient(90deg,var(--accent),#7c3aed);transform-origin:left}
+  .stage{display:flex;justify-content:center;align-items:center;height:220px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);margin-bottom:18px;position:relative}
+  .word{font-size:46px;color:white;font-weight:700;letter-spacing:1px}
+  .hidden-word{font-size:46px;color:rgba(255,255,255,0.06);font-weight:700}
+  .typed{font-size:36px;color:#bfefff;margin-top:10px;min-height:48px}
+  .timer{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.35);padding:6px 12px;border-radius:20px;color:var(--muted);font-weight:700}
+  .status{display:flex;gap:12px;align-items:center;color:var(--muted);font-size:14px}
+  .score{background:rgba(255,255,255,0.02);padding:8px 12px;border-radius:8px;color:#dff6ff}
+  .meaning-panel{padding:14px;border-radius:10px;background:rgba(255,255,255,0.02);color:var(--muted);min-height:60px}
+  .small{font-size:13px;color:var(--muted)}
+  .footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--muted)}
+  .results{display:flex;gap:10px;align-items:center}
+  .correct{color:var(--good);font-weight:700}
+  .wrong{color:var(--bad);font-weight:700}
+  .typed::after{
+    content: "";
+    display:inline-block;
+    width:10px;
+    height:22px;
+    background:linear-gradient(180deg, #e6f9ff 0%, rgba(230,249,255,0) 60%);
+    margin-left:6px;
+    vertical-align:middle;
+    animation: blink 1s steps(2,start) infinite;
+  }
+  @keyframes blink{50%{opacity:0}}
+  
+  .modal-overlay{
+    position:fixed;
+    top:0;left:0;right:0;bottom:0;
+    background:rgba(0,0,0,0.85);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:1000;
+    animation: fadeIn 0.3s ease;
+  }
+  .modal-content{
+    background:linear-gradient(180deg, #0f1724 0%, #0b1220 100%);
+    border:2px solid rgba(6,182,212,0.3);
+    border-radius:16px;
+    padding:32px;
+    max-width:600px;
+    max-height:90vh;
+    overflow-y:auto;
+    box-shadow:0 20px 60px rgba(0,0,0,0.5);
+    animation: slideUp 0.3s ease;
+  }
+  .modal-content h2{
+    color:#06b6d4;
+    margin:0 0 20px 0;
+    font-size:24px;
+    text-align:center;
+  }
+  .modal-content h3{
+    color:#e6eef6;
+    margin:20px 0 12px 0;
+    font-size:18px;
+  }
+  .modal-content p, .modal-content ul{
+    color:#94a3b8;
+    line-height:1.6;
+    margin:8px 0;
+  }
+  .modal-content ul{
+    padding-left:20px;
+  }
+  .modal-content li{
+    margin:8px 0;
+  }
+  .modal-content strong{
+    color:#dff6ff;
+  }
+  .modal-btn{
+    background:var(--accent);
+    border:none;
+    color:#042024;
+    padding:12px 32px;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:700;
+    font-size:16px;
+    margin:24px auto 0;
+    display:block;
+    transition:transform 0.2s;
+  }
+  .modal-btn:hover{
+    transform:scale(1.05);
+  }
+  @keyframes fadeIn{
+    from{opacity:0}
+    to{opacity:1}
+  }
+  @keyframes slideUp{
+    from{transform:translateY(30px);opacity:0}
+    to{transform:translateY(0);opacity:1}
+  }
+  
+  @media (max-width:600px){
+    .word{font-size:34px}
+    .typed{font-size:22px}
+    .stage{height:180px}
+    .modal-content{
+      padding:24px;
+      margin:20px;
+      max-width:calc(100% - 40px);
+    }
+    .modal-content h2{font-size:20px}
+    .modal-content h3{font-size:16px}
+  }
+</style>
+</head>
+<body>
+<div class="modal-overlay" id="welcomeModal">
+  <div class="modal-content">
+    <h2>ยินดีต้อนรับสู่เกม Memory Typing Game — WORDS COM/IT! 🎮</h2>
+    
+    <h3>วิธีเล่น:</h3>
+    <ul>
+      <li>เกมนี้ควรเล่น <strong>บนคอมพิวเตอร์เท่านั้น</strong> เพื่อฝึกการพิมพ์ได้เต็มที่</li>
+      <li>เกมจะสุ่มคำศัพท์ด้านคอมพิวเตอร์และเทคโนโลยีขึ้นมาให้จำ</li>
+      <li>คำจะปรากฏบนหน้าจอเพียง <strong>ไม่กี่วินาที</strong> แล้วหายไป</li>
+      <li>หลังคำหายไป ให้คุณ <strong>พิมพ์คำศัพท์ที่จำได้ทันที</strong> — ไม่ต้องคลิกกล่องใด ๆ</li>
+      <li>เมื่อพิมพ์เสร็จหรือกด Enter จะโชว์ <strong>ความหมายของคำนั้น</strong> ให้คุณอ่าน</li>
+      <li>อ่านความหมายให้เข้าใจแล้ว <strong>กด Enter เพื่อไปคำถัดไป</strong></li>
+      <li>คะแนนจะเพิ่มตามความถูกต้องและความเร็วในการพิมพ์</li>
+    </ul>
+    
+    <h3>🎯 จุดประสงค์ของเกม:</h3>
+    <ul>
+      <li>ฝึก <strong>ความจำคำศัพท์ด้านคอมพิวเตอร์และไอที</strong></li>
+      <li>ฝึก <strong>การพิมพ์อย่างแม่นยำและเร็ว</strong></li>
+      <li>ทำให้คุณจำและเข้าใจความหมายคำศัพท์ได้ดียิ่งขึ้น</li>
+    </ul>
+    
+    <p style="text-align:center;margin-top:24px;color:#dff6ff;">พร้อมแล้วหรือยัง? กด <strong>เริ่มเกม</strong> เพื่อเริ่มได้เลย!</p>
+    
+    <button class="modal-btn" id="closeModalBtn">เริ่มเกม</button>
+  </div>
+</div>
+
+<div class="container" tabindex="0" id="app">
+  <header>
+    <h1>Memory Typing Game — WORDS COM / IT</h1>
+    <div class="controls">
+      <div class="score" id="score">Score: 0</div>
+      <button id="startBtn">เริ่มเกม</button>
+      <button class="secondary" id="resetBtn">รีเซ็ต</button>
+    </div>
+  </header>
+
+  <div class="topbar" aria-hidden>
+    <div class="bar" id="progressBar" style="width:100%"></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="timer" id="timerDisplay">—</div>
+
+    <div style="text-align:center">
+      <div id="wordDisplay" class="word">Press Start</div>
+      <div id="typedDisplay" class="typed"></div>
+      <div style="margin-top:12px" class="small">พิมพ์ได้เลย — ไม่ต้องคลิกกล่อง — <strong>กด Enter</strong> เพื่อไปคำถัดไปเมื่ออ่านความหมายเสร็จ</div>
+    </div>
+  </div>
+
+  <div class="meaning-panel" id="meaningPanel">
+    <div id="resultText" class="small">สถานะ: รอเริ่มเกม</div>
+    <div style="margin-top:8px" id="meaningText"></div>
+  </div>
+
+  <div class="footer">
+    <div class="status">
+      <div>Round: <span id="roundNum">0</span>/15</div>
+      <div>|</div>
+      <div>Typing time: <span id="typingTimeLabel">30</span>s</div>
+      <div>|</div>
+      <div>Show time: <span id="showTimeLabel">3.0</span>s</div>
+    </div>
+
+    <div class="results">
+      <div class="small">ถูก: <span id="correctCount">0</span></div>
+      <div class="small">ผิด: <span id="wrongCount">0</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ALL_WORDS = [
+  {w:"javascript", meaning:"JavaScript — ภาษาโปรแกรมสำหรับทำเว็บให้โต้ตอบได้"},
+  {w:"array", meaning:"อาร์เรย์ — โครงสร้างข้อมูลเก็บค่าต่อเนื่องแบบดัชนี"},
+  {w:"variable", meaning:"ตัวแปร — พื้นที่เก็บข้อมูลที่มีชื่อ"},
+  {w:"function", meaning:"ฟังก์ชัน — บล็อกคำสั่งที่ทำงานเฉพาะอย่างและคืนค่าได้"},
+  {w:"loop", meaning:"ลูป — การทำซ้ำคำสั่ง (for, while)"},
+  {w:"recursion", meaning:"รีเคอร์ชัน — ฟังก์ชันเรียกตัวเอง"},
+  {w:"pointer", meaning:"พอยน์เตอร์ — ตัวเก็บที่อยู่หน่วยความจำ (ในภาษา C/C++)"},
+  {w:"css", meaning:"CSS — ภาษาสำหรับจัดรูปแบบและตกแต่งหน้าเว็บ"},
+  {w:"library", meaning:"ไลบรารี — ชุดคำสั่งหรือฟังก์ชันพร้อมใช้"},
+  {w:"binary", meaning:"ฐานสอง — การแทนข้อมูลด้วย 0 และ 1"},
+  {w:"compile", meaning:"คอมไพล์ — แปลงโค้ดที่คนอ่านเป็นเครื่องที่รันได้"},
+  {w:"debug", meaning:"ดีบัก — หาข้อผิดพลาดและแก้ไข"},
+  {w:"python", meaning:"Python — ภาษาโปรแกรมง่ายต่อการอ่านและเขียน"},
+  {w:"html", meaning:"HTML — ภาษามาร์กอัปสำหรับสร้างหน้าเว็บ"},
+  {w:"database", meaning:"ฐานข้อมูล — ที่เก็บข้อมูลอย่างเป็นระบบ"},
+  {w:"closure", meaning:"คลูเจอร์ — ฟังก์ชันพร้อมกับสภาพแวดล้อมของตัวแปร"},
+  {w:"api", meaning:"API — ชุดคำสั่ง/อินเทอร์เฟซให้โปรแกรมติดต่อกันได้"},
+  {w:"http", meaning:"HTTP — โปรโตคอลสำหรับเว็บ"},
+  {w:"encryption", meaning:"การเข้ารหัส — ป้องกันข้อมูลให้ไม่อ่านได้โดยไม่ได้รับอนุญาต"},
+  {w:"viewport", meaning:"Viewport — ขนาดหน้าจอที่เบราว์เซอร์มองเห็น"},
+  {w:"framework", meaning:"Framework — โครงสร้างและเครื่องมือช่วยพัฒนาโปรแกรม"},
+  {w:"github", meaning:"GitHub — แพลตฟอร์มเก็บโค้ดและร่วมมือพัฒนา"},
+  {w:"commit", meaning:"Commit — บันทึกการเปลี่ยนแปลงโค้ดใน Git"},
+  {w:"websocket", meaning:"WebSocket — โปรโตคอลเชื่อมต่อเว็บแบบเรียลไทม์"},
+  {w:"algorithm", meaning:"อัลกอริทึม — ขั้นตอนการแก้ปัญหาอย่างเป็นระบบ"}
+];
+
+const ROUNDS_PER_GAME = 15;
+
+let gameWords = [];
+let showTime = 3.0;
+let showTimeDecrease = 0.5;
+let showTimeMin = 1.0;
+let typingTime = 30;
+let typingTimeDecrease = 5;
+let typingTimeMin = 10;
+
+let round = 0;
+let score = 0;
+let correctCount = 0;
+let wrongCount = 0;
+let state = 'idle';
+let currentWord = null;
+let typed = '';
+let typingTimer = null;
+let showTimer = null;
+let progressInterval = null;
+let timeLeft = 0;
+
+const startBtn = document.getElementById('startBtn');
+const resetBtn = document.getElementById('resetBtn');
+const wordDisplay = document.getElementById('wordDisplay');
+const typedDisplay = document.getElementById('typedDisplay');
+const meaningText = document.getElementById('meaningText');
+const resultText = document.getElementById('resultText');
+const progressBar = document.getElementById('progressBar');
+const timerDisplay = document.getElementById('timerDisplay');
+const scoreDisplay = document.getElementById('score');
+const roundNum = document.getElementById('roundNum');
+const typingTimeLabel = document.getElementById('typingTimeLabel');
+const showTimeLabel = document.getElementById('showTimeLabel');
+const correctCountEl = document.getElementById('correctCount');
+const wrongCountEl = document.getElementById('wrongCount');
+const welcomeModal = document.getElementById('welcomeModal');
+const closeModalBtn = document.getElementById('closeModalBtn');
+
+startBtn.addEventListener('click', startGame);
+resetBtn.addEventListener('click', resetGame);
+closeModalBtn.addEventListener('click', () => {
+  welcomeModal.style.display = 'none';
+});
+
+window.addEventListener('keydown', (e) => {
+  if(state === 'typing'){
+    handleTypingKey(e);
+  } else if(state === 'reviewing'){
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      nextRound();
+    }
+  } else if(state === 'idle'){
+    if(e.key === 'Enter'){
+      startGame();
+    }
+  }
+});
+
+function shuffleArray(arr){
+  const result = [...arr];
+  for(let i = result.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function startGame(){
+  if(state !== 'idle') return;
+  
+  const shuffled = shuffleArray(ALL_WORDS);
+  gameWords = shuffled.slice(0, ROUNDS_PER_GAME);
+  
+  round = 0;
+  score = 0;
+  correctCount = 0;
+  wrongCount = 0;
+  typingTime = 30;
+  showTime = 3.0;
+  
+  updateLabels();
+  scoreDisplay.textContent = `Score: ${score}`;
+  correctCountEl.textContent = correctCount;
+  wrongCountEl.textContent = wrongCount;
+  resultText.textContent = 'กำลังเริ่มเกม...';
+  
+  nextRound();
+}
+
+function resetGame(){
+  clearAllTimers();
+  state = 'idle';
+  wordDisplay.textContent = 'Press Start';
+  typedDisplay.textContent = '';
+  meaningText.textContent = '';
+  resultText.textContent = 'สถานะ: รีเซ็ตแล้ว';
+  timerDisplay.textContent = '—';
+  progressBar.style.width = '100%';
+  startBtn.disabled = false;
+  roundNum.textContent = '0';
+  score = 0;
+  scoreDisplay.textContent = `Score: ${score}`;
+  correctCount = 0;
+  wrongCount = 0;
+  correctCountEl.textContent = correctCount;
+  wrongCountEl.textContent = wrongCount;
+  showTime = 3.0;
+  typingTime = 30;
+  updateLabels();
+}
+
+function nextRound(){
+  clearAllTimers();
+  typed = '';
+  typedDisplay.textContent = '';
+  meaningText.textContent = '';
+  resultText.textContent = '';
+  round++;
+  roundNum.textContent = round;
+  updateLabels();
+
+  if(round > ROUNDS_PER_GAME){
+    state = 'idle';
+    wordDisplay.textContent = 'เกมจบแล้ว 🎉';
+    resultText.textContent = `คะแนนสุดท้าย: ${score} (ถูก ${correctCount} / ผิด ${wrongCount}) — กด Start เพื่อเล่นใหม่`;
+    timerDisplay.textContent = '—';
+    progressBar.style.width = '0%';
+    startBtn.disabled = false;
+    return;
+  }
+
+  currentWord = gameWords[round - 1];
+  state = 'showing';
+  wordDisplay.textContent = currentWord.w;
+  wordDisplay.className = 'word';
+  resultText.textContent = `จดจำคำนี้ให้ได้ใน ${showTime.toFixed(1)} วินาที...`;
+  timerDisplay.textContent = `Show: ${showTime.toFixed(1)}s`;
+  
+  let s = showTime;
+  showTimer = setInterval(() => {
+    s -= 0.1;
+    if(s <= 0.0001){
+      clearInterval(showTimer);
+      startTypingPhase();
+    } else {
+      timerDisplay.textContent = `Show: ${s.toFixed(1)}s`;
+    }
+  }, 100);
+
+  setTimeout(() => {
+    if(state === 'showing'){
+      clearInterval(showTimer);
+      startTypingPhase();
+    }
+  }, Math.max(50, Math.round(showTime * 1000)));
+}
+
+function startTypingPhase(){
+  state = 'typing';
+  wordDisplay.textContent = '';
+  typedDisplay.textContent = '';
+  typed = '';
+  meaningText.textContent = '';
+  resultText.textContent = 'พิมพ์คำที่จำได้ — พิมพ์ได้เลย';
+  
+  timeLeft = typingTime;
+  updateProgressBar();
+  timerDisplay.textContent = `Time: ${timeLeft.toFixed(0)}s`;
+  
+  const startTs = Date.now();
+  progressInterval = setInterval(() => {
+    const elapsed = (Date.now() - startTs) / 1000;
+    timeLeft = Math.max(0, typingTime - elapsed);
+    updateProgressBar();
+    timerDisplay.textContent = `Time: ${Math.ceil(timeLeft)}s`;
+    
+    if(timeLeft <= 0){
+      clearInterval(progressInterval);
+      finalizeTyping(false);
+    }
+  }, 100);
+}
+
+function updateProgressBar(){
+  const pct = Math.max(0, (timeLeft / typingTime) * 100);
+  progressBar.style.width = pct + '%';
+}
+
+function handleTypingKey(e){
+  if(e.key === 'Tab' || e.key === 'F5') return;
+  e.preventDefault();
+
+  if(e.key === 'Backspace'){
+    typed = typed.slice(0, -1);
+    typedDisplay.textContent = typed;
+    return;
+  }
+  
+  if(e.key === 'Enter'){
+    finalizeTyping(typed.trim().toLowerCase() === currentWord.w.toLowerCase());
+    return;
+  }
+  
+  if(e.key.length === 1){
+    typed += e.key;
+    typedDisplay.textContent = typed;
+    
+    if(typed.trim().toLowerCase() === currentWord.w.toLowerCase()){
+      finalizeTyping(true);
+    }
+  }
+}
+
+function finalizeTyping(isCorrect){
+  clearInterval(progressInterval);
+  clearInterval(showTimer);
+  progressBar.style.width = '0%';
+  
+  state = 'reviewing';
+  wordDisplay.textContent = currentWord.w;
+  typedDisplay.textContent = typed;
+  
+  if(isCorrect){
+    resultText.innerHTML = `<span class="correct">ถูกต้อง!</span> - พิมพ์ได้: "<strong>${escapeHtml(typed)}</strong>"`;
+    score += Math.max(1, Math.round(timeLeft));
+    correctCount++;
+  } else {
+    resultText.innerHTML = `<span class="wrong">ไม่ถูก</span> - คำที่ถูกคือ "<strong>${currentWord.w}</strong>"`;
+    wrongCount++;
+  }
+  
+  meaningText.innerHTML = `<strong>ความหมาย / คำอธิบาย:</strong> ${escapeHtml(currentWord.meaning)}<div style="margin-top:8px;font-size:13px;color:var(--muted)">เมื่ออ่านเสร็จให้กด <strong>Enter</strong> เพื่อไปคำถัดไป</div>`;
+  scoreDisplay.textContent = `Score: ${score}`;
+  correctCountEl.textContent = correctCount;
+  wrongCountEl.textContent = wrongCount;
+  timerDisplay.textContent = 'Review';
+  
+  showTime = Math.max(showTimeMin, (showTime - showTimeDecrease));
+  typingTime = Math.max(typingTimeMin, (typingTime - typingTimeDecrease));
+  updateLabels();
+}
+
+function updateLabels(){
+  typingTimeLabel.textContent = typingTime.toFixed(0);
+  showTimeLabel.textContent = showTime.toFixed(1);
+}
+
+function clearAllTimers(){
+  clearInterval(progressInterval);
+  clearInterval(showTimer);
+  clearTimeout(typingTimer);
+  progressInterval = null;
+  showTimer = null;
+  typingTimer = null;
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[m]);
+}
+
+const app = document.getElementById('app');
+app.addEventListener('click', () => app.focus());
+app.focus();
+
+window.addEventListener('keydown', function(e){
+  if(state === 'typing' && (e.key === ' ' || e.key === 'Spacebar')){
+    e.preventDefault();
+  }
+}, {passive: false});
+</script>
+</body>
+</html>
